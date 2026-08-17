@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Modern Chat Overlay</title>
+
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    body {
+        margin: 0;
+        padding: 0;
+        background-color: transparent;
+        font-family: 'Inter', sans-serif;
+        overflow: hidden;
+    }
+
+    /* LIVE INFO BAR MODERNE */
+    #livebar {
+        position: absolute;
+        left: 24px;
+        top: 24px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+        pointer-events: none;
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 8px 16px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #livebar::before {
+        content: '';
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background-color: #ef4444;
+        border-radius: 50%;
+        box-shadow: 0 0 8px #ef4444;
+        animation: pulseLive 2s infinite;
+    }
+
+    @keyframes pulseLive {
+        0% { transform: scale(0.95); opacity: 0.8; }
+        50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 12px #ef4444; }
+        100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* CHATBOX MODERNE */
+    #chat {
+        position: absolute;
+        left: 24px;
+        bottom: 24px;
+        width: 420px;
+        max-height: 600px;
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 10px;
+        color: #f8fafc;
+        font-size: 15px;
+        line-height: 1.4;
+        pointer-events: none;
+        overflow: hidden;
+        padding: 12px;
+    }
+
+    .msg {
+        opacity: 0;
+        word-wrap: break-word;
+        max-width: 100%;
+        transform: translateY(20px);
+        animation: slideUpFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .username {
+        color: #60a5fa;
+        font-weight: 600;
+        margin-right: 4px;
+    }
+
+    .message-text {
+        color: #e2e8f0;
+        font-weight: 400;
+    }
+
+    /* Styles pour les messages système / alertes */
+    .msg.system-success {
+        background: rgba(6, 78, 59, 0.75);
+        border-color: rgba(52, 211, 153, 0.2);
+    }
+    .msg.system-success .username { color: #34d399; }
+
+    .msg.system-warn {
+        background: rgba(120, 53, 15, 0.75);
+        border-color: rgba(251, 191, 36, 0.2);
+    }
+    .msg.system-warn .username { color: #fbbf24; }
+
+    @keyframes slideUpFade {
+        from {
+            opacity: 0;
+            transform: translateY(20px) scale(0.97);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<div id="livebar">LIVE • 0 watching • 0 likes</div>
+<div id="chat"></div>
+
+<script>
+    const ws = new WebSocket("ws://127.0.0.1:9001");
+    const chat = document.getElementById("chat");
+    const livebar = document.getElementById("livebar");
+
+    function addMessage(text) {
+        if (text.startsWith("[LIVE]")) {
+            const match = text.match(/viewers=(\d+)\s+likes=(\d+)/);
+            if (match) {
+                const viewers = match[1];
+                const likes = match[2];
+                livebar.textContent = `LIVE • ${viewers} watching • ${likes} likes`;
+            }
+            return;
+        }
+
+        const div = document.createElement("div");
+        div.className = "msg";
+
+        if (text.startsWith("[SUCCESS]")) {
+            div.classList.add("system-success");
+            div.innerHTML = `<span class="username">Système</span><span class="message-text">${text.replace("[SUCCESS]", "").trim()}</span>`;
+        } else if (text.startsWith("[WARN]") || text.startsWith("[FAIL]")) {
+            div.classList.add("system-warn");
+            div.innerHTML = `<span class="username">Alerte</span><span class="message-text">${text.replace(/\[(WARN|FAIL)\]/, "").trim()}</span>`;
+        } else {
+            const match = text.match(/@([^:]+):\s(.+)/);
+            if (match) {
+                const user = match[1];
+                const msg = match[2];
+                div.innerHTML = `
+                    <span class="username">@${user}</span>
+                    <span class="message-text">${msg}</span>
+                `;
+            } else {
+                div.textContent = text;
+            }
+        }
+
+        chat.prepend(div);
+
+        if (chat.children.length > 40) {
+            chat.removeChild(chat.lastChild);
+        }
+    }
+
+    ws.onmessage = (event) => addMessage(event.data);
+</script>
+
+</body>
+</html>
